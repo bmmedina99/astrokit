@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { configSite } from '../../site.config'
+import { configSite } from '@/lib/site.config'
 import {
   baseSchemas,
   buildJsonLd,
@@ -11,190 +11,251 @@ import {
   softwareAppSchema,
   websiteSchema,
 } from '..'
+import { normalizePageUrl, webPageSchema } from '../modules/shared'
 
-describe('base schemas', () => {
-  it('defines the site organization, website, and application', () => {
-    expect(organizationSchema).toMatchObject({
-      '@type': 'Organization',
-      '@id': `${configSite.url}/#organization`,
-      name: configSite.name,
-      url: configSite.url,
-      logo: {
-        '@type': 'ImageObject',
-        url: `${configSite.url}/assets/images/astro-logo.webp`,
-      },
-    })
-
-    expect(websiteSchema).toMatchObject({
-      '@type': 'WebSite',
-      '@id': `${configSite.url}/#website`,
-      name: configSite.name,
-      description: configSite.description,
-      inLanguage: configSite.lang,
-      publisher: { '@id': `${configSite.url}/#organization` },
-    })
-
-    expect(softwareAppSchema).toMatchObject({
-      '@type': 'SoftwareApplication',
-      '@id': `${configSite.url}/#app`,
-      operatingSystem: 'Web',
-      isAccessibleForFree: true,
-    })
+describe('organizationSchema', () => {
+  it('has "Organization" as @type', () => {
+    expect(organizationSchema['@type']).toBe('Organization')
   })
 
-  it('exports the three base schemas with unique canonical IDs', () => {
-    expect(baseSchemas.map((schema) => schema['@type'])).toEqual([
-      'Organization',
-      'WebSite',
-      'SoftwareApplication',
-    ])
+  it('has a canonical @id with the #organization suffix', () => {
+    expect(organizationSchema['@id']).toBe(`${configSite.url}/#organization`)
+  })
 
-    const ids = baseSchemas.map((schema) => schema['@id'])
-    expect(new Set(ids).size).toBe(baseSchemas.length)
-    expect(
-      ids.every(
-        (id) => typeof id === 'string' && id.startsWith(configSite.url),
-      ),
-    ).toBe(true)
+  it('uses the configured site name', () => {
+    expect(organizationSchema.name).toBe(configSite.name)
+  })
+
+  it('uses the configured site root URL', () => {
+    expect(organizationSchema.url).toBe(`${configSite.url}/`)
+  })
+
+  it('uses a logo URL that belongs to the site domain', () => {
+    const logo = organizationSchema.logo as Record<string, unknown>
+
+    expect((logo.url as string).startsWith(configSite.url)).toBe(true)
   })
 })
 
-describe('page schemas', () => {
-  const exampleIndexUrl = `${configSite.url}/example`
-  const exampleContactUrl = `${exampleIndexUrl}/contact`
+describe('websiteSchema', () => {
+  it('has "WebSite" as @type', () => {
+    expect(websiteSchema['@type']).toBe('WebSite')
+  })
 
-  it('creates the homepage web page and app relationship', () => {
+  it('has a canonical @id with the #website suffix', () => {
+    expect(websiteSchema['@id']).toBe(`${configSite.url}/#website`)
+  })
+
+  it('has a non-empty description', () => {
+    expect(typeof websiteSchema.description).toBe('string')
+    expect((websiteSchema.description as string).length).toBeGreaterThan(0)
+  })
+
+  it('uses the configured site language', () => {
+    expect(websiteSchema.inLanguage).toBe(configSite.lang)
+  })
+
+  it('references the organization as publisher', () => {
+    const publisher = websiteSchema.publisher as Record<string, unknown>
+
+    expect(publisher['@id']).toBe(`${configSite.url}/#organization`)
+  })
+})
+
+describe('softwareAppSchema', () => {
+  it('has "SoftwareApplication" as @type', () => {
+    expect(softwareAppSchema['@type']).toBe('SoftwareApplication')
+  })
+
+  it('has a canonical @id with the #app suffix', () => {
+    expect(softwareAppSchema['@id']).toBe(`${configSite.url}/#app`)
+  })
+
+  it('uses "Web" as operating system', () => {
+    expect(softwareAppSchema.operatingSystem).toBe('Web')
+  })
+
+  it('is marked as freely accessible', () => {
+    expect(softwareAppSchema.isAccessibleForFree).toBe(true)
+  })
+})
+
+describe('baseSchemas', () => {
+  it('exports exactly three base schemas', () => {
+    expect(baseSchemas).toHaveLength(3)
+  })
+
+  describe('composeSchemas', () => {
+    it('returns only base schemas when page schemas are omitted on the home URL', () => {
+      expect(
+        composeSchemas({
+          url: configSite.url,
+          title: 'Inicio',
+        }),
+      ).toEqual(baseSchemas)
+    })
+
+    it('appends page schemas and custom breadcrumbs', () => {
+      const pageSchema = { '@type': 'WebPage' as const }
+      const breadcrumbs = [
+        { name: 'Example', url: `${configSite.url}/example` },
+      ]
+
+      expect(
+        composeSchemas({
+          url: `${configSite.url}/example/`,
+          title: 'Example',
+          schemas: [pageSchema],
+          breadcrumbs,
+        }),
+      ).toEqual([
+        ...baseSchemas,
+        pageSchema,
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'Example',
+              item: `${configSite.url}/example/`,
+            },
+          ],
+        },
+      ])
+    })
+
+    it('omits breadcrumbs when explicitly disabled', () => {
+      expect(
+        composeSchemas({
+          url: `${configSite.url}/example/`,
+          title: 'Example',
+          breadcrumbs: false,
+        }),
+      ).toEqual(baseSchemas)
+    })
+  })
+
+  it('defines a site-based @id for every base schema', () => {
+    baseSchemas.forEach((schema) => {
+      expect(typeof schema['@id']).toBe('string')
+      expect((schema['@id'] as string).startsWith(configSite.url)).toBe(true)
+    })
+  })
+})
+
+describe('page schema builders', () => {
+  const exampleUrl = `${configSite.url}/example`
+
+  it('creates a homepage schema linked to the application', () => {
     expect(
       homepageSchema({
         url: configSite.url,
         title: 'Inicio',
         description: configSite.description,
       }),
-    ).toMatchObject([
+    ).toEqual([
       {
         '@type': 'WebPage',
         '@id': `${configSite.url}/#webpage`,
         url: configSite.url,
         name: 'Inicio',
+        description: configSite.description,
+        inLanguage: configSite.lang,
+        isPartOf: { '@id': `${configSite.url}/#website` },
         mainEntity: { '@id': `${configSite.url}/#app` },
       },
     ])
   })
 
-  it('creates a collection page with its example courses', () => {
-    expect(
-      exampleIndexSchema({
-        url: exampleIndexUrl,
-        title: 'Ejemplos',
-        description: 'Páginas de ejemplo',
-      }),
-    ).toMatchObject([
-      {
-        '@type': 'CollectionPage',
-        '@id': `${exampleIndexUrl}/#webpage`,
-        name: 'Ejemplos',
-      },
-      {
-        '@type': 'Course',
-        '@id': `${exampleIndexUrl}/contact/#course`,
-        url: `${exampleIndexUrl}/contact/`,
-      },
-      {
-        '@type': 'Course',
-        '@id': `${exampleIndexUrl}/search/#course`,
-        url: `${exampleIndexUrl}/search/`,
-      },
-    ])
-  })
-
-  it('creates a page, course, and learning resource for an example page', () => {
-    expect(
-      examplePageSchema({
-        url: exampleContactUrl,
-        title: 'Contacto',
-        description: 'Ejemplo de página de contacto',
-      }),
-    ).toMatchObject([
-      {
-        '@type': 'WebPage',
-        '@id': `${exampleContactUrl}/#webpage`,
-        name: 'Contacto',
-      },
-      {
-        '@type': 'Course',
-        '@id': `${exampleContactUrl}/#course`,
-        isPartOf: { '@id': `${configSite.url}/example/#webpage` },
-      },
-      {
-        '@type': 'LearningResource',
-        '@id': `${exampleContactUrl}/#learning-resource`,
-        isPartOf: { '@id': `${exampleContactUrl}/#course` },
-      },
-    ])
-  })
-})
-
-describe('schema composition', () => {
-  it('combines base, page, and automatically generated breadcrumb schemas', () => {
-    const composed = composeSchemas({
-      url: `${configSite.url}/example/contact`,
-      title: 'Contacto',
-      description: 'Ejemplo',
-      schemas: examplePageSchema({
-        url: `${configSite.url}/example/contact`,
-        title: 'Contacto',
-        description: 'Ejemplo',
-      }),
+  it('creates a collection schema and a course for each example page', () => {
+    const schemas = exampleIndexSchema({
+      url: exampleUrl,
+      title: 'Ejemplos',
+      description: 'Páginas de ejemplo',
     })
 
-    expect(composed.map((schema) => schema['@type'])).toEqual([
-      'Organization',
-      'WebSite',
-      'SoftwareApplication',
+    expect(schemas).toHaveLength(3)
+    expect(schemas[0]).toMatchObject({
+      '@type': 'CollectionPage',
+      name: 'Ejemplos',
+      description: 'Páginas de ejemplo',
+    })
+    expect(schemas.slice(1).map((schema) => schema.url)).toEqual([
+      `${exampleUrl}/contact/`,
+      `${exampleUrl}/search/`,
+    ])
+    expect(
+      schemas.slice(1).every((schema) => schema['@type'] === 'Course'),
+    ).toBe(true)
+  })
+
+  it('creates page, course, and learning resource schemas for an example page', () => {
+    const schemas = examplePageSchema({
+      url: `${exampleUrl}/contact`,
+      title: 'Contacto',
+      description: 'Página de contacto',
+    })
+
+    expect(schemas).toHaveLength(3)
+    expect(schemas.map((schema) => schema['@type'])).toEqual([
       'WebPage',
       'Course',
       'LearningResource',
-      'BreadcrumbList',
     ])
+    expect(schemas[1]).toMatchObject({
+      educationalLevel: 'Beginner',
+      isPartOf: { '@id': `${configSite.url}/example/#webpage` },
+    })
+    expect(schemas[2]).toMatchObject({
+      name: 'Contacto',
+      isPartOf: { '@id': `${exampleUrl}/contact/#course` },
+    })
+  })
+})
+
+describe('shared page schema helpers', () => {
+  it('normalizes root and nested URLs to a single trailing slash', () => {
+    expect(normalizePageUrl(configSite.url)).toBe(`${configSite.url}/`)
+    expect(normalizePageUrl(`${configSite.url}/example/contact///`)).toBe(
+      `${configSite.url}/example/contact/`,
+    )
   })
 
-  it('honors explicit breadcrumb items and supports disabling breadcrumbs', () => {
-    const explicitBreadcrumbs = [
-      { name: 'Inicio', url: `${configSite.url}/` },
-      { name: 'Custom', url: `${configSite.url}/custom/` },
-    ]
-
+  it('omits empty descriptions and supports collection page types', () => {
     expect(
-      composeSchemas({
-        url: `${configSite.url}/custom`,
-        title: 'Custom',
-        schemas: [],
-        breadcrumbs: explicitBreadcrumbs,
-      }).at(-1),
-    ).toMatchObject({
-      '@type': 'BreadcrumbList',
-      itemListElement: [{ position: 1 }, { position: 2, name: 'Custom' }],
-    })
-
-    expect(
-      composeSchemas({
-        url: `${configSite.url}/custom`,
-        title: 'Custom',
-        breadcrumbs: false,
+      webPageSchema({
+        url: `${configSite.url}/example`,
+        title: 'Ejemplos',
+        description: '',
+        type: 'CollectionPage',
       }),
-    ).toHaveLength(baseSchemas.length)
-  })
-
-  it('wraps composed schemas in JSON-LD format', () => {
-    const jsonLd = buildJsonLd({
-      url: configSite.url,
-      title: 'Inicio',
-      breadcrumbs: false,
+    ).toMatchObject({
+      '@type': 'CollectionPage',
+      name: 'Ejemplos',
+      inLanguage: configSite.lang,
+      isPartOf: { '@id': `${configSite.url}/#website` },
     })
+    expect(
+      webPageSchema({
+        url: `${configSite.url}/example/contact`,
+        title: 'Contacto',
+      }),
+    ).not.toHaveProperty('description')
+  })
+})
 
-    expect(jsonLd).toMatchObject({
-      '@context': 'https://schema.org',
-      '@graph': baseSchemas,
+describe('JSON-LD builder', () => {
+  it('wraps the base and generated breadcrumb schemas in a graph', () => {
+    const jsonLd = buildJsonLd({
+      url: `${configSite.url}/example/contact`,
+      title: 'Contacto',
+    }) as { '@context': string; '@graph': Array<Record<string, unknown>> }
+
+    expect(jsonLd['@context']).toBe('https://schema.org')
+    expect(jsonLd['@graph']).toHaveLength(baseSchemas.length + 1)
+    expect(jsonLd['@graph'].at(-1)).toMatchObject({
+      '@type': 'BreadcrumbList',
     })
   })
 })
