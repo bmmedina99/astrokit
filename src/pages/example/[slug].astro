@@ -1,0 +1,99 @@
+---
+import Main from '@/components/layout/Main.astro'
+import Layout from '@/layouts/Layout.astro'
+import { type PageSlug, routes } from '@/lib/routes'
+import { examplePageSchema } from '@/lib/schema'
+import { configSite } from '@/lib/site.config'
+
+interface Props {
+  slug: PageSlug
+  title: string
+  description: string
+  message: string
+}
+
+export function getStaticPaths() {
+  return [
+    {
+      params: { slug: 'contact' },
+      props: {
+        slug: 'contact',
+        title: 'Contacto',
+        description:
+          'Ejemplo de página de contacto para adaptar a las necesidades de tu sitio.',
+        message:
+          'Reemplaza este bloque con tus datos de contacto, un formulario o una llamada a la acción.',
+      },
+    },
+    {
+      params: { slug: 'search' },
+      props: {
+        slug: 'search',
+        title: 'Búsqueda',
+        description:
+          'Ejemplo de página de búsqueda para ampliar con las funciones de tu sitio.',
+        message:
+          'Reemplaza este bloque con una búsqueda, filtros o el contenido que quieras ofrecer.',
+      },
+    },
+  ]
+}
+
+const { title, description, message, slug } = Astro.props
+const canonical = new URL(
+  routes.example.page(slug),
+  configSite.url,
+).href.replace(/\/$/, '')
+const schemas = examplePageSchema({ url: canonical, title, description })
+---
+
+<Layout {title} {description} {canonical} {schemas}>
+  <Main class="px-4 py-16 sm:py-24">
+    <article class="mx-auto max-w-4xl space-y-8">
+      <header class="space-y-4">
+        <a
+          href={routes.example.index()}
+          class="text-sm font-medium text-orange-300 hover:text-orange-200"
+        >
+          ← Volver a las páginas de ejemplo
+        </a>
+        <h1 class="font-bold text-white">{title}</h1>
+        <p class="text-lg leading-relaxed text-slate-300">{description}</p>
+      </header>
+
+      <section
+        aria-labelledby="page-content-heading"
+        class="space-y-4 rounded-2xl border border-slate-700 bg-slate-900/70 p-6 sm:p-8"
+      >
+        <h2 id="page-content-heading" class="text-2xl font-semibold text-white">
+          Contenido de ejemplo
+        </h2>
+        <p class="leading-relaxed text-slate-300">{message}</p>
+        <p class="leading-relaxed text-slate-300">
+          Edita los datos de esta ruta en la lista devuelta por
+          <code class="text-orange-200">getStaticPaths()</code> en
+          <code class="text-orange-200">src/pages/example/[slug].astro</code>.
+          También puedes reemplazar esta sección por componentes Astro propios.
+        </p>
+      </section>
+
+      <section
+        aria-labelledby="route-config-heading"
+        class="space-y-4 rounded-2xl border border-slate-700 bg-slate-900/70 p-6 sm:p-8"
+      >
+        <h2 id="route-config-heading" class="text-2xl font-semibold text-white">
+          Configuración de rutas
+        </h2>
+        <p class="leading-relaxed text-slate-300">
+          La URL de esta página se obtiene de
+          <code class="text-orange-200">routes.example.page('{slug}')</code>.
+          Para crear otras páginas, registra el slug en
+          <code class="text-orange-200">PageSlug</code> y en
+          <code class="text-orange-200">src/lib/routes/modules/example.ts</code>,
+          y añade sus parámetros y datos a la lista que devuelve
+          <code class="text-orange-200">getStaticPaths()</code> en este archivo.
+        </p>
+      </section>
+    </article>
+  </Main>
+</Layout>
