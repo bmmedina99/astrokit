@@ -1,0 +1,126 @@
+---
+import Main from '@/components/layout/Main.astro'
+import Layout from '@/layouts/Layout.astro'
+import { routes } from '@/lib/routes'
+import { exampleIndexSchema } from '@/lib/schema'
+import { configSite } from '@/lib/site.config'
+
+const title = 'Páginas de ejemplo'
+const description =
+  'Ejemplos de páginas Astro y una guía rápida para adaptar el contenido y añadir nuevas rutas a tu sitio.'
+const canonical = new URL(routes.example.index(), configSite.url).href.replace(
+  /\/$/,
+  '',
+)
+const schemas = exampleIndexSchema({ url: canonical, title, description })
+---
+
+<Layout {title} {description} {canonical} {schemas}>
+  <Main class="px-4 py-16 sm:py-24">
+    <div class="mx-auto max-w-5xl space-y-12">
+      <header class="space-y-5 text-center">
+        <p class="text-sm font-semibold uppercase tracking-widest text-orange-300">
+          Guía de la plantilla
+        </p>
+        <h1 class="font-bold text-white">Páginas de ejemplo</h1>
+        <p class="mx-auto max-w-3xl text-lg leading-relaxed text-slate-300">
+          Estas páginas muestran cómo conectar las rutas declaradas en
+          <code class="rounded bg-slate-900 px-2 py-1 text-orange-200">src/lib/routes</code>
+          con páginas Astro. Úsalas como punto de partida y reemplaza los textos
+          de muestra con el contenido de tu proyecto.
+        </p>
+      </header>
+
+      <section aria-labelledby="example-pages-heading" class="space-y-5">
+        <h2 id="example-pages-heading" class="text-2xl font-semibold text-white">
+          Explora las páginas
+        </h2>
+        <div class="grid gap-5 md:grid-cols-2">
+          <a
+            href={routes.example.page('contact')}
+            class="rounded-2xl border border-slate-700 bg-slate-900/70 p-6 transition-colors hover:border-orange-400"
+          >
+            <h3 class="text-xl font-semibold text-white">Contacto</h3>
+            <p class="mt-3 leading-relaxed text-slate-300">
+              Una página de muestra para reemplazar con tus datos de contacto,
+              formulario o llamada a la acción.
+            </p>
+            <span class="mt-5 inline-block text-orange-300">Abrir ejemplo →</span>
+          </a>
+          <a
+            href={routes.example.page('search')}
+            class="rounded-2xl border border-slate-700 bg-slate-900/70 p-6 transition-colors hover:border-orange-400"
+          >
+            <h3 class="text-xl font-semibold text-white">Búsqueda</h3>
+            <p class="mt-3 leading-relaxed text-slate-300">
+              Un espacio de ejemplo para añadir búsqueda, filtros o cualquier
+              funcionalidad que necesite tu sitio.
+            </p>
+            <span class="mt-5 inline-block text-orange-300">Abrir ejemplo →</span>
+          </a>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="edit-content-heading"
+        class="space-y-5 rounded-2xl border border-slate-700 bg-slate-900/70 p-6 sm:p-8"
+      >
+        <h2 id="edit-content-heading" class="text-2xl font-semibold text-white">
+          ¿Dónde editar el contenido?
+        </h2>
+        <ul class="list-inside list-disc space-y-3 leading-relaxed text-slate-300">
+          <li>
+            El contenido de esta página está en
+            <code class="text-orange-200">src/pages/example/index.astro</code>.
+          </li>
+          <li>
+            Los textos y datos de las páginas de contacto y búsqueda están en
+            <code class="text-orange-200">src/pages/example/[slug].astro</code>.
+            Puedes sustituirlos por componentes, formularios o secciones propias.
+          </li>
+          <li>
+            Para cambiar el contenido global y los enlaces del sitio, revisa
+            <code class="text-orange-200">src/lib/site.config.ts</code> y los
+            componentes de <code class="text-orange-200">src/components</code>.
+          </li>
+        </ul>
+      </section>
+
+      <section
+        aria-labelledby="new-route-heading"
+        class="space-y-5 rounded-2xl border border-slate-700 bg-slate-900/70 p-6 sm:p-8"
+      >
+        <h2 id="new-route-heading" class="text-2xl font-semibold text-white">
+          Cómo añadir una ruta de ejemplo
+        </h2>
+        <ol class="list-inside list-decimal space-y-3 leading-relaxed text-slate-300">
+          <li>
+            Añade el nuevo slug a <code class="text-orange-200">PageSlug</code>
+            en <code class="text-orange-200">src/lib/routes/core.ts</code>, por
+            ejemplo <code class="text-orange-200">'about'</code>.
+          </li>
+          <li>
+            Registra la ruta y su etiqueta en
+            <code class="text-orange-200">src/lib/routes/modules/example.ts</code>.
+          </li>
+          <li>
+            Añade el slug y su título, descripción y contenido en la lista de
+            resultados de <code class="text-orange-200">getStaticPaths()</code>
+            en <code class="text-orange-200">src/pages/example/[slug].astro</code>.
+            Astro generará una página estática para ese slug.
+          </li>
+          <li>
+            Enlázala con <code class="text-orange-200">routes.example.page('about')</code>
+            en los componentes donde corresponda.
+          </li>
+        </ol>
+        <p class="leading-relaxed text-slate-300">
+          Mantén esos registros sincronizados: el tipo define los slugs
+          admitidos, el módulo de rutas centraliza sus URLs y
+          <code class="text-orange-200">getStaticPaths</code> define qué páginas
+          se generan durante el build.
+        </p>
+      </section>
+    </div>
+  </Main>
+</Layout>
